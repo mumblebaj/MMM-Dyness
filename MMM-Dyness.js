@@ -75,10 +75,13 @@ Module.register("MMM-Dyness", {
     wrapper.appendChild(heading);
 
     if (this.devices) {
-      const multiple = this.devices.length > 1;
-      this.devices.forEach((device, index) => {
-        wrapper.appendChild(this.buildDevice(device, multiple ? device.name || `Battery ${index + 1}` : null));
-      });
+      if (this.devices.length > 1) {
+        wrapper.appendChild(this.buildCombinedView(this.devices));
+      } else {
+        this.devices.forEach((device) => {
+          wrapper.appendChild(this.buildDevice(device, null));
+        });
+      }
 
       const footer = document.createElement("div");
       footer.className = "dyness-updated";
@@ -89,6 +92,53 @@ Module.register("MMM-Dyness", {
     }
 
     return wrapper;
+  },
+
+  buildCombinedView(devices) {
+    const section = document.createElement("div");
+    section.className = "dyness-combined";
+
+    const title = document.createElement("h3");
+    title.className = "dyness-combined-title";
+    title.textContent = "Battery Info";
+    section.appendChild(title);
+
+    const grid = document.createElement("div");
+    grid.className = "dyness-combined-grid";
+
+    devices.forEach((device, index) => {
+      if (device.error || !device.data) {
+        return;
+      }
+
+      const battery = device.data.batteryInfo || {};
+      const state = this.getChargeState(battery);
+
+      grid.appendChild(this.buildCombinedCard("State", state.label, "", state.className));
+      grid.appendChild(this.buildCombinedCard("State of charge", battery.soc, "%", ""));
+    });
+
+    section.appendChild(grid);
+    return section;
+  },
+
+  buildCombinedCard(label, value, unit, className) {
+    const card = document.createElement("div");
+    card.className = "dyness-combined-card";
+
+    const labelEl = document.createElement("div");
+    labelEl.className = "dyness-combined-label";
+    labelEl.textContent = label;
+    card.appendChild(labelEl);
+
+    const valueEl = document.createElement("div");
+    valueEl.className = className ? `dyness-combined-value ${className}` : "dyness-combined-value";
+    valueEl.textContent = value === undefined || value === null || value === ""
+      ? "--"
+      : `${value}${unit ? ` ${unit}` : ""}`;
+    card.appendChild(valueEl);
+
+    return card;
   },
 
   getChargeState(battery) {
