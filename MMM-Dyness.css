@@ -55,79 +55,86 @@
   color: rgba(255, 255, 255, 0.72);
 }
 
-.dyness-device-name {
-  padding-top: 0.75rem;
-  font-size: 0.9rem;
-  font-weight: 500;
-}
-
-.dyness-readings {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.35rem 1rem;
-  padding-top: 0.65rem;
-}
-
-.dyness-reading {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0.6rem;
-  min-width: 0;
-  padding: 0.3rem 0;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
-}
-
-.dyness-reading-label {
-  flex: 1 1 auto;
-  min-width: 0;
-  text-align: left;
-  white-space: nowrap;
-  color: rgba(255, 255, 255, 0.72);
-  font-size: var(--font-size-small, 0.8rem);
-}
-
-.dyness-reading-value {
-  flex: 0 0 auto;
-  font-size: 1rem;
-  font-weight: 500;
-  white-space: nowrap;
-  text-align: right;
-}
-
 .dyness-combined {
-  padding-top: 1rem;
+  margin-top: 0.75rem;
+  padding: 25px;
+  border: 1px solid #444;
+  background: #2a2a2b;
+  font-family: Arial, sans-serif;
+  text-align: left;
 }
 
 .dyness-combined-title {
-  margin: 0 0 1rem 0;
-  font-size: 1.1rem;
-  font-weight: 500;
+  margin: 0 0 42px;
+  color: #eaeaea;
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.2;
   text-transform: none;
 }
 
 .dyness-combined-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1.5rem;
+  gap: 69px 16px;
 }
 
 .dyness-combined-card {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.5rem;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+}
+
+.dyness-combined-icon {
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  color: #56c500;
+  fill: currentColor;
+}
+
+.dyness-combined-content {
+  min-width: 0;
 }
 
 .dyness-combined-label {
-  font-size: var(--font-size-small, 0.8rem);
-  color: rgba(255, 255, 255, 0.72);
+  font-size: 20px;
+  color: #c0c0c0;
+  line-height: 1.5;
 }
 
 .dyness-combined-value {
-  font-size: 1.3rem;
-  font-weight: 600;
-  color: #fff;
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: #eaeaea;
+  overflow-wrap: anywhere;
+}
+
+.dyness-combined-unit {
+  color: #c0c0c0;
+  font-size: 18px;
+  font-weight: 400;
+}
+
+.dyness-combined-value.dyness-charging {
+  color: #4cd964;
+}
+
+.dyness-combined-value.dyness-discharging {
+  color: #ff5a4d;
+}
+
+.dyness-combined-value.dyness-idle {
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.dyness-device-error {
+  margin: 1rem 0 0;
+  color: #ff9a8b;
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
 }
 
 .dyness-updated {
@@ -138,11 +145,26 @@
 }
 
 @media (max-width: 420px) {
-  .dyness-readings {
-    grid-template-columns: minmax(0, 1fr);
+  .dyness-combined {
+    padding: 14px;
   }
 
-  .dyness-combined-grid {
-    grid-template-columns: minmax(0, 1fr);
+  .dyness-combined-card {
+    gap: 8px;
+  }
+
+  .dyness-combined-icon {
+    flex-basis: 24px;
+    width: 24px;
+    height: 24px;
+  }
+
+  .dyness-combined-label,
+  .dyness-combined-unit {
+    font-size: 15px;
+  }
+
+  .dyness-combined-value {
+    font-size: 20px;
   }
 }

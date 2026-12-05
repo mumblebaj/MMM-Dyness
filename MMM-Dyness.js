@@ -69,19 +69,14 @@ Module.register("MMM-Dyness", {
     heading.appendChild(title);
 
     const status = document.createElement("p");
-    status.className = this.error ? "dyness-status-message dyness-error" : "dyness-status-message";
-    status.textContent = this.error || (this.devices ? "Connected" : "Connecting");
+    const hasDeviceError = this.devices && this.devices.some((device) => device.error || !device.data || !device.data.batteryInfo);
+    status.className = this.error || hasDeviceError ? "dyness-status-message dyness-error" : "dyness-status-message";
+    status.textContent = this.error || (hasDeviceError ? "Connection error" : this.devices ? "Connected" : "Connecting");
     heading.appendChild(status);
     wrapper.appendChild(heading);
 
     if (this.devices) {
-      if (this.devices.length > 1) {
-        wrapper.appendChild(this.buildCombinedView(this.devices));
-      } else {
-        this.devices.forEach((device) => {
-          wrapper.appendChild(this.buildDevice(device, null));
-        });
-      }
+      wrapper.appendChild(this.buildCombinedView(this.devices));
 
       const footer = document.createElement("div");
       footer.className = "dyness-updated";
@@ -106,37 +101,97 @@ Module.register("MMM-Dyness", {
     const grid = document.createElement("div");
     grid.className = "dyness-combined-grid";
 
-    devices.forEach((device, index) => {
-      if (device.error || !device.data) {
-        return;
+    const batteries = devices.map((device) => device.error || !device.data ? null : device.data.batteryInfo);
+    const number = (value) => {
+      if (value === undefined || value === null || typeof value === "boolean" ||
+          (typeof value !== "number" && typeof value !== "string") ||
+          (typeof value === "string" && value.trim() === "")) {
+        return null;
       }
-
-      const battery = device.data.batteryInfo || {};
-      const state = this.getChargeState(battery);
-
-      grid.appendChild(this.buildCombinedCard("State", state.label, "", state.className));
-      grid.appendChild(this.buildCombinedCard("State of charge", battery.soc, "%", ""));
+      const result = Number(value);
+      return Number.isFinite(result) ? result : null;
+    };
+    const first = batteries[0] || {};
+    const sum = (getValue) => {
+      if (!batteries.length) return null;
+      const values = batteries.map((battery) => battery ? getValue(battery) : null);
+      return values.some((value) => value === null) ? null : values.reduce((total, value) => total + value, 0);
+    };
+    const current = sum((battery) => number(battery.batteryCurrent));
+    const power = sum((battery) => {
+      const voltage = number(battery.batteryVoltage);
+      const amps = number(battery.batteryCurrent);
+      return voltage === null || amps === null ? null : voltage * amps;
     });
+    const capacity = sum((battery) => number(battery.batteryRatedCapacity));
+    const state = current === null ? { label: "--", className: "" } : this.getChargeState({ batteryCurrent: current });
+    const format = (value, digits) => value === null ? null : Number(value.toFixed(digits)).toString();
+    const metrics = [
+      ["Voltage", format(number(first.batteryVoltage), 2), "V", ""],
+      ["Current", format(current, 2), "A", ""],
+      ["Power", format(power, 2), "W", ""],
+      ["Temp", format(number(first.bmsBoardTemp), 1), "\u00B0C", "", "temperature"],
+      ["Rated Capacity", format(capacity, 2), "kWh", ""],
+      ["Battery Bank SOH", format(number(first.soh), 2), "%", ""],
+      ["State", state.label, "", state.className],
+      ["State of charge", format(number(first.soc), 2), "%", ""]
+    ];
+    for (const metric of metrics) {
+      grid.appendChild(this.buildCombinedCard(...metric));
+    }
 
     section.appendChild(grid);
+    devices.forEach((device, index) => {
+      if (device.error || !device.data || !device.data.batteryInfo) {
+        const message = document.createElement("p");
+        message.className = "dyness-device-error";
+        message.textContent = `${device.name || `Battery ${index + 1}`}: ${device.error || "No battery data"}`;
+        section.appendChild(message);
+      }
+    });
     return section;
   },
 
-  buildCombinedCard(label, value, unit, className) {
+  buildCombinedCard(label, value, unit, className, icon = "battery") {
     const card = document.createElement("div");
     card.className = "dyness-combined-card";
 
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", "0 0 36 36");
+    svg.setAttribute("aria-hidden", "true");
+    svg.setAttribute("class", "dyness-combined-icon");
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    if (icon === "temperature") {
+      path.setAttribute("d", "M18 2a6 6 0 0 0-6 6v12a10 10 0 1 0 12 0V8a6 6 0 0 0-6-6z M18 10v12 M18 22a4 4 0 1 0 0 8 4 4 0 0 0 0-8z");
+      path.setAttribute("fill", "none");
+      path.setAttribute("stroke", "currentColor");
+      path.setAttribute("stroke-width", "3");
+      path.setAttribute("stroke-linecap", "round");
+      path.setAttribute("stroke-linejoin", "round");
+    } else {
+      path.setAttribute("d", "M2 7h12v3H5v16h9v3H2z M20 7h12v22H20v-3h9V10h-9z M34 13h2v10h-2z M20 7l-9 13h6v9l9-13h-6z");
+    }
+    svg.appendChild(path);
+    card.appendChild(svg);
+
+    const content = document.createElement("div");
+    content.className = "dyness-combined-content";
     const labelEl = document.createElement("div");
     labelEl.className = "dyness-combined-label";
     labelEl.textContent = label;
-    card.appendChild(labelEl);
+    content.appendChild(labelEl);
 
     const valueEl = document.createElement("div");
     valueEl.className = className ? `dyness-combined-value ${className}` : "dyness-combined-value";
-    valueEl.textContent = value === undefined || value === null || value === ""
-      ? "--"
-      : `${value}${unit ? ` ${unit}` : ""}`;
-    card.appendChild(valueEl);
+    valueEl.textContent = value === undefined || value === null || value === "" ? "--" : value;
+    if (unit && value !== undefined && value !== null && value !== "") {
+      const unitEl = document.createElement("span");
+      unitEl.className = "dyness-combined-unit";
+      unitEl.textContent = ` ${unit}`;
+      valueEl.appendChild(unitEl);
+    }
+    content.appendChild(valueEl);
+    card.appendChild(content);
 
     return card;
   },
@@ -151,68 +206,5 @@ Module.register("MMM-Dyness", {
       return { label: "Charging", className: "dyness-charging" };
     }
     return { label: "Idle", className: "dyness-idle" };
-  },
-
-  buildDevice(device, label) {
-    const section = document.createElement("div");
-    section.className = "dyness-device";
-
-    if (device.error || !device.data) {
-      const message = document.createElement("p");
-      message.className = "dyness-status-message dyness-error";
-      message.textContent = `${label ? `${label}: ` : ""}${device.error || "No data"}`;
-      section.appendChild(message);
-      return section;
-    }
-
-    const battery = device.data.batteryInfo || {};
-    const state = this.getChargeState(battery);
-
-    if (label) {
-      const name = document.createElement("div");
-      name.className = "dyness-device-name";
-      name.textContent = label;
-      section.appendChild(name);
-    }
-
-    const voltage = Number(battery.batteryVoltage);
-    const current = Number(battery.batteryCurrent);
-    const power = Number.isFinite(voltage) && Number.isFinite(current) && battery.batteryVoltage !== "" && battery.batteryCurrent !== ""
-      ? Math.round(voltage * current)
-      : undefined;
-    const range = (min, max) => (min === undefined || max === undefined ? undefined : min === max ? `${min}` : `${min} - ${max}`);
-    const metrics = [
-      ["State", state.label, "", state.className],
-      ["State of charge", battery.soc, "%"],
-      ["State of health", battery.soh, "%"],
-      ["Voltage", battery.batteryVoltage, "V"],
-      ["Current", battery.batteryCurrent, "A", state.className],
-      ["Power", power, "W", state.className],
-      ["Cycle count", battery.cycleCount, ""],
-      ["Cell voltage", range(battery.cellMinVoltage, battery.cellMaxVoltage), "V"],
-      ["Cell temp", range(battery.cellMinTemperature, battery.cellMaxTemperature), "\u00B0C"],
-      ["BMS temp", battery.bmsBoardTemp, "\u00B0C"],
-      ["Max charge", battery.maxChargeCurrent, "A"],
-      ["Max discharge", battery.maxDischargeCurrent, "A"]
-    ];
-
-    const readings = document.createElement("div");
-    readings.className = "dyness-readings";
-    for (const [labelText, value, unit, className] of metrics) {
-      const item = document.createElement("div");
-      item.className = "dyness-reading";
-      const name = document.createElement("span");
-      name.className = "dyness-reading-label";
-      name.textContent = labelText;
-      const reading = document.createElement("strong");
-      reading.className = className ? `dyness-reading-value ${className}` : "dyness-reading-value";
-      reading.textContent = value === undefined || value === null || value === ""
-        ? "--"
-        : `${value}${unit ? ` ${unit}` : ""}`;
-      item.append(name, reading);
-      readings.appendChild(item);
-    }
-    section.appendChild(readings);
-    return section;
   }
 });

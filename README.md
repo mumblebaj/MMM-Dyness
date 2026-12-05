@@ -5,8 +5,6 @@ A [MagicMirror²](https://magicmirror.builders) module that displays live Dyness
 [![Platform](https://img.shields.io/badge/platform-MagicMirror-informational)](https://MagicMirror.builders)
 [![license](https://img.shields.io/github/license/mashape/apistatus.svg)](LICENSE)
 
-![Example](images/image-1.png)
-
 ## Install
 
 In your terminal, go to your MagicMirror's Module folder:
@@ -42,7 +40,7 @@ Set `deviceSn` to the serial number as a string:
 
 ### Multiple batteries
 
-Set `deviceSn` to a list. Each entry is either a serial-number string or an object with `sn` and an optional display `name`. Each battery is shown in its own labelled block; unnamed batteries are labelled "Battery 1", "Battery 2" and so on:
+Set `deviceSn` to a list. Each entry is either a serial-number string or an object with `sn` and an optional display `name`. The readings are combined into one battery bank view; names identify batteries if a request fails:
 
 ```js
 {
@@ -71,7 +69,7 @@ cd ~/Magicmirror/modules/MMM-Dyness
 git pull
 ```
 
-The module requests each device separately on every update. If one device fails, its block shows the error and the others still display. Keep `updateInterval` generous when listing many devices, because the API allows two requests per second.
+The module requests each device separately on every update. If one device fails, the error is displayed and bank totals are shown as unavailable rather than incomplete. Keep `updateInterval` generous when listing many devices, because the API allows two requests per second.
 Obtain API credentials through Dyness partner registration and authorization. Select the API base URL for the region where the device is registered; cross-region requests are not supported. The protocol lists these regional hosts:
 
 | Region | Host |
@@ -90,12 +88,12 @@ The protocol's endpoint schema names the serial-number field `deviceSn`, while i
 
 ## Display and polling
 
-For each battery the module shows:
+The module shows one Battery Info view for one or more batteries:
 
-- **State**: Charging (green), Discharging (red) or Idle (grey), derived from the API `batteryStatus` (`2` is treated as discharging) and the sign of the battery current. Current and power use the same colour.
-- State of charge and state of health, voltage, current, and power (calculated as voltage × current).
-- Cycle count, cell voltage range, cell temperature range, and BMS temperature.
-- Maximum charge and discharge current.
+- Voltage, BMS temperature, state of charge and state of health come from the first configured battery.
+- Current is the sum of all battery currents. Power is the sum of each battery's voltage multiplied by its current. State is Charging, Discharging or Idle according to the sign of the combined current.
+- Rated capacity is the sum of `batteryInfo.batteryRatedCapacity`, in kWh. This optional field is documented in the Dyness protocol; if any battery does not report it, the total is shown as `--`.
+- Each total is shown as `--` if a required reading is missing or a battery request fails. Readings from the first battery are also shown as `--` if unavailable.
 
 The API response for these batteries contains only `batteryInfo`, so PV, grid, and load values are not displayed. `updateInterval` is in milliseconds and defaults to 60 seconds; the module enforces a minimum of five seconds to remain below Dyness's two-requests-per-second limit.
 ## Authentication notes
@@ -110,7 +108,7 @@ The body MD5 and HMAC inputs use UTF-8 bytes, matching the protocol's Python aut
 
 ## Tests
 
-Run the API signing and response parsing tests with Node.js 18 or later:
+Run the API and display tests with Node.js 18 or later:
 
 ```sh
 npm test
