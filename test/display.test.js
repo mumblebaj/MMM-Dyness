@@ -115,3 +115,50 @@ test("treats missing or invalid readings as unavailable, without hiding valid to
   assert.equal(result.readings["Rated Capacity"], "--");
   assert.equal(result.readings.Temp, "--");
 });
+
+test("uses each configured capacity only when the API does not provide one", () => {
+  const first = { ...device({ batteryRatedCapacity: "12" }), ratedCapacityKWh: 99 };
+  const second = { ...device({ batteryRatedCapacity: null }), ratedCapacityKWh: 16.08 };
+  assert.equal(render([first, second]).readings["Rated Capacity"], "28.08 kWh");
+  assert.equal(render([second]).readings["Rated Capacity"], "16.08 kWh");
+});
+
+test("reports missing or invalid capacity settings without showing a partial total", () => {
+  const result = render([
+    { ...device({}), name: "Master" },
+    { ...device({}), name: "Slave", ratedCapacityKWh: -1 }
+  ]);
+  assert.equal(result.readings["Rated Capacity"], "--");
+  assert.match(result.section.textContent, /Master: Rated capacity unavailable; set ratedCapacityKWh/);
+  assert.match(result.section.textContent, /Slave: ratedCapacityKWh must be a positive number/);
+});
+
+test("passes configured capacities from the helper to the display", async () => {
+  const context = {
+    module: { exports: {} },
+    require(name) {
+      if (name === "node_helper") return { create: (helper) => helper };
+      if (name === "./lib/dyness-api") return require("../lib/dyness-api");
+      return require(name);
+    },
+    console
+  };
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, "..", "node_helper.js"), "utf8"), context);
+  const helper = context.module.exports;
+  helper.postJson = async () => ({ code: "200", data: { batteryInfo: {} } });
+  let payload;
+  helper.sendSocketNotification = (notification, value) => {
+    assert.equal(notification, "DYNESS_DATA");
+    payload = value;
+  };
+  await helper.getDynessData({
+    apiBaseUrl: "https://example.test/api",
+    apiId: "id",
+    apiSecret: "secret",
+    deviceSn: [
+      { sn: "first", ratedCapacityKWh: 16.08 },
+      { sn: "second", ratedCapacityKWh: 16.08 }
+    ]
+  });
+  assert.equal(render(payload.devices).readings["Rated Capacity"], "32.16 kWh");
+});

@@ -82,7 +82,7 @@ module.exports = NodeHelper.create({
         try {
           const request = buildSignedRequest({ ...config, deviceSn: sn });
           const response = await this.postJson(`${baseUrl}${API_PATH}`, request.headers, request.body, timeout);
-          results.push({ sn, name: device.name, data: parseApiResponse(response) });
+          results.push({ sn, name: device.name, ratedCapacityKWh: device.ratedCapacityKWh, data: parseApiResponse(response) });
         } catch (deviceError) {
           results.push({ sn, name: device.name, error: deviceError.message || "Unable to read device data." });
         }

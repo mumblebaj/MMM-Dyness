@@ -40,7 +40,7 @@ Set `deviceSn` to the serial number as a string:
 
 ### Multiple batteries
 
-Set `deviceSn` to a list. Each entry is either a serial-number string or an object with `sn` and an optional display `name`. The readings are combined into one battery bank view; names identify batteries if a request fails:
+Set `deviceSn` to a list. Each entry is either a serial-number string or an object with `sn`, an optional display `name`, and an optional `ratedCapacityKWh`. The readings are combined into one battery bank view; names identify batteries if a request fails:
 
 ```js
 {
@@ -51,13 +51,15 @@ Set `deviceSn` to a list. Each entry is either a serial-number string or an obje
     apiId: "YOUR_DYNESS_API_ID",
     apiSecret: "YOUR_DYNESS_API_SECRET",
     deviceSn: [
-      { sn: "FIRST_DEVICE_SERIAL_NUMBER", name: "Master" },
-      { sn: "SECOND_DEVICE_SERIAL_NUMBER", name: "Slave" }
+      { sn: "FIRST_DEVICE_SERIAL_NUMBER", name: "Master", ratedCapacityKWh: 16.08 },
+      { sn: "SECOND_DEVICE_SERIAL_NUMBER", name: "Slave", ratedCapacityKWh: 16.08 }
     ],
     updateInterval: 60000
   }
 }
 ```
+
+The capacities above are examples. Set `ratedCapacityKWh` to each battery's rated capacity in kWh if its API response does not provide it. For a single battery, `deviceSn` can also be an object, for example `{ sn: "YOUR_DEVICE_SERIAL_NUMBER", ratedCapacityKWh: 16.08 }`.
 
 ## Update
 
@@ -92,7 +94,7 @@ The module shows one Battery Info view for one or more batteries:
 
 - Voltage, BMS temperature, state of charge and state of health come from the first configured battery.
 - Current is the sum of all battery currents. Power is the sum of each battery's voltage multiplied by its current. State is Charging, Discharging or Idle according to the sign of the combined current.
-- Rated capacity is the sum of `batteryInfo.batteryRatedCapacity`, in kWh. This optional field is documented in the Dyness protocol; if any battery does not report it, the total is shown as `--`.
+- Rated capacity is the sum of each battery's `batteryInfo.batteryRatedCapacity` in kWh. When the API omits this optional field, the module uses that battery's configured `ratedCapacityKWh`. If neither is available, the total is shown as `--` with a message.
 - Each total is shown as `--` if a required reading is missing or a battery request fails. Readings from the first battery are also shown as `--` if unavailable.
 
 The API response for these batteries contains only `batteryInfo`, so PV, grid, and load values are not displayed. `updateInterval` is in milliseconds and defaults to 60 seconds; the module enforces a minimum of five seconds to remain below Dyness's two-requests-per-second limit.

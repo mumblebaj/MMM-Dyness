@@ -123,7 +123,23 @@ Module.register("MMM-Dyness", {
       const amps = number(battery.batteryCurrent);
       return voltage === null || amps === null ? null : voltage * amps;
     });
-    const capacity = sum((battery) => number(battery.batteryRatedCapacity));
+    const capacityIssues = [];
+    const capacityValues = devices.map((device, index) => {
+      const battery = batteries[index];
+      if (!battery) return null;
+      const apiCapacity = number(battery.batteryRatedCapacity);
+      if (apiCapacity !== null && apiCapacity >= 0) return apiCapacity;
+      const configured = number(device.ratedCapacityKWh);
+      if (configured !== null && configured > 0) return configured;
+      const label = device.name || `Battery ${index + 1}`;
+      capacityIssues.push(device.ratedCapacityKWh === undefined
+        ? `${label}: Rated capacity unavailable; set ratedCapacityKWh in the config.`
+        : `${label}: ratedCapacityKWh must be a positive number.`);
+      return null;
+    });
+    const capacity = capacityValues.length && capacityValues.every((value) => value !== null)
+      ? capacityValues.reduce((total, value) => total + value, 0)
+      : null;
     const state = current === null ? { label: "--", className: "" } : this.getChargeState({ batteryCurrent: current });
     const format = (value, digits) => value === null ? null : Number(value.toFixed(digits)).toString();
     const metrics = [
@@ -148,6 +164,12 @@ Module.register("MMM-Dyness", {
         message.textContent = `${device.name || `Battery ${index + 1}`}: ${device.error || "No battery data"}`;
         section.appendChild(message);
       }
+    });
+    capacityIssues.forEach((issue) => {
+      const message = document.createElement("p");
+      message.className = "dyness-device-error";
+      message.textContent = issue;
+      section.appendChild(message);
     });
     return section;
   },
